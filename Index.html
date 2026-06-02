@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Daily Market Briefing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:wght@500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ─── ENV CONFIG ──────────────────────────────────────────── */
+  :root {
+    --env-name: "PROD";
+    --env-color: #10b981;
+    --env-bg: #ecfdf5;
+    --env-text: #065f46;
+  }
+  /* ─────────────────────────────────────────────────────────── */
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #0a0a0f;
+    color: #e8e6e0;
+    min-height: 100vh;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  .env-banner {
+    background: var(--env-bg);
+    color: var(--env-text);
+    border: 1px solid var(--env-color);
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 2rem;
+    letter-spacing: 0.08em;
+  }
+  .env-banner::before { content: "●"; font-size: 8px; }
+
+  .page-header { margin-bottom: 2.5rem; }
+
+  .date-line {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: #6b6860;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .page-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(26px, 5vw, 38px);
+    font-weight: 500;
+    color: #e8e6e0;
+    line-height: 1.1;
+  }
+
+  .page-title span { color: #c9a84c; }
+
+  .last-updated {
+    font-size: 12px;
+    color: #504e4a;
+    margin-top: 6px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ─── STATUS BADGE ─── */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 1.5rem;
+    border: 1px solid;
+  }
+  .status-badge.live { background: rgba(16,185,129,0.08); color: #6ee7b7; border-color: rgba(16,185,129,0.25); }
+  .status-badge.demo { background: rgba(245,158,11,0.08); color: #fcd34d; border-color: rgba(245,158,11,0.25); }
+  .status-badge.offline { background: rgba(107,114,128,0.08); color: #9ca3af; border-color: rgba(107,114,128,0.25); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* ─── PRICE GRID ─── */
+  .price-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+
+  .price-card {
+    background: #12121a;
+    border: 1px solid #1e1e2a;
+    border-radius: 12px;
+    padding: 1.25rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .price-card:hover { border-color: #2e2e3e; }
+
+  .price-card-accent {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .price-card-icon {
+    font-size: 20px;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .price-card-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: #6b6860;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  .price-card-sublabel {
+    font-size: 11px;
+    color: #3e3d3a;
+    margin-bottom: 10px;
+  }
+
+  .price-card-value {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px;
+    font-weight: 500;
+    color: #e8e6e0;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .price-change {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+  .price-change.up   { background: rgba(16,185,129,0.1); color: #6ee7b7; }
+  .price-change.down { background: rgba(239,68,68,0.1);  color: #fca5a5; }
+  .price-change.flat { background: rgba(107,114,128,0.1);color: #9ca3af; }
+
+  .skeleton {
+    background: linear-gradient(90deg, #12121a 25%, #1a1a24 50%, #12121a 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 8px;
+  }
+  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+  .skeleton-card {
+    height: 140px;
+    background: #12121a;
+    border: 1px solid #1e1e2a;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .skeleton-card-inner {
+    height: 100%;
+    background: linear-gradient(90deg, #12121a 25%, #1a1a24 50%, #12121a 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  /* ─── REFRESH BUTTON ─── */
+  .btn-refresh {
+    background: transparent;
+    border: 1px solid #2e2e3e;
+    color: #9ca3af;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 7px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    letter-spacing: 0.05em;
+  }
+  .btn-refresh:hover { border-color: #c9a84c; color: #c9a84c; }
+  .btn-refresh:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .refresh-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 2rem;
+  }
+
+  /* ─── NEWS SECTION ─── */
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px;
+    font-weight: 500;
+    color: #e8e6e0;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid #1e1e2a;
+    margin-bottom: 1.5rem;
+  }
+
+  .news-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .news-item {
+    background: #12121a;
+    border: 1px solid #1e1e2a;
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    border-left: 3px solid;
+    border-radius: 0 10px 10px 0;
+    transition: border-color 0.2s;
+  }
+
+  .news-category {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6b6860;
+    margin-bottom: 5px;
+  }
+
+  .news-headline {
+    font-size: 14px;
+    font-weight: 500;
+    color: #e8e6e0;
+    line-height: 1.4;
+    margin-bottom: 4px;
+  }
+
+  .news-summary {
+    font-size: 13px;
+    color: #6b6860;
+    line-height: 1.55;
+  }
+
+  .news-empty {
+    text-align: center;
+    padding: 2.5rem 0;
+    color: #3e3d3a;
+    font-size: 14px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .skeleton-news {
+    height: 90px;
+    background: #12121a;
+    border: 1px solid #1e1e2a;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .skeleton-news-inner {
+    height: 100%;
+    background: linear-gradient(90deg, #12121a 25%, #1a1a24 50%, #12121a 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  .max-w { max-width: 720px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<div class="max-w">
+
+  <div class="env-banner">ENV: PROD</div>
+
+  <header class="page-header">
+    <div class="date-line" id="date-line">Loading date…</div>
+    <h1 class="page-title">Daily Market <span>Briefing</span></h1>
+    <div class="last-updated" id="last-updated"></div>
+  </header>
+
+  <div id="status-badge"></div>
+
+  <!-- PRICE CARDS -->
+  <div class="price-grid" id="price-grid">
+    <div class="skeleton-card"><div class="skeleton-card-inner"></div></div>
+    <div class="skeleton-card"><div class="skeleton-card-inner"></div></div>
+    <div class="skeleton-card"><div class="skeleton-card-inner"></div></div>
+    <div class="skeleton-card"><div class="skeleton-card-inner"></div></div>
+  </div>
+
+  <div class="refresh-row">
+    <button class="btn-refresh" id="btn-prices" onclick="loadPrices()">↻ Refresh prices</button>
+    <button class="btn-refresh" id="btn-news" onclick="loadNews()">↻ Refresh news</button>
+  </div>
+
+  <hr class="divider" />
+
+  <!-- NEWS SECTION -->
+  <div class="section-title">
+    Economic & Geopolitical Briefing
+    <span style="font-family:'DM Mono',monospace;font-size:12px;color:#3e3d3a;font-weight:400;">CO · BO</span>
+  </div>
+
+  <div class="news-list" id="news-list">
+    <div class="skeleton-news"><div class="skeleton-news-inner"></div></div>
+    <div class="skeleton-news"><div class="skeleton-news-inner"></div></div>
+    <div class="skeleton-news"><div class="skeleton-news-inner"></div></div>
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// ENVIRONMENT CONFIGURATION
+// ─────────────────────────────────────────────────────────────
+const ENV = {
+  name: "PROD",
+  isProduction: true,
+};
+
+// ─── UPDATED FALLBACK PRICES (May 2026 market values) ───────
+const FALLBACK_PRICES = {
+  "COP=X": { price: 3683.00, changePct: -0.26, changeAbs: -9.47 },
+  "GC=F":  { price: 4447.50, changePct: 0.15, changeAbs: 6.70 },
+  "SI=F":  { price: 77.00,   changePct: 0.42, changeAbs: 0.32 },
+  "USO":   { price: 88.50,   changePct: -0.85, changeAbs: -0.76 },
+};
+
+const TICKERS = [
+  { id: "COP=X", label: "COP/USD", sublabel: "Colombian Peso", icon: "🇨🇴", color: "#10b981", prefix: "", decimals: 2 },
+  { id: "GC=F",  label: "Gold",    sublabel: "Futures (Jun 26)", icon: "🥇", color: "#c9a84c", prefix: "$", decimals: 2 },
+  { id: "SI=F",  label: "Silver",  sublabel: "Futures (Jul 26)", icon: "🥈", color: "#9ca3af", prefix: "$", decimals: 2 },
+  { id: "USO",   label: "USO",     sublabel: "US Oil Fund ETF",  icon: "🛢️",  color: "#3b82f6", prefix: "$", decimals: 2 },
+];
+
+// ─── NEWS CONFIGURATION ──────────────────────────────────────
+const NEWS_CONFIG = {
+  // Free news source: Actually Relevant API (no key, no signup)
+  type: "actually_relevant",
+  url: "https://actually-relevant-api.onrender.com/api/stories",
+
+  fallback: [
+    { category: "Colombia", headline: "COP strengthens to 3,683 on oil price stability", summary: "The Colombian peso appreciated against the dollar as crude oil prices stabilized near $88/bbl. Colombia's fiscal budget negotiations continue in Bogotá with focus on oil revenue projections.", color: "#F7A800" },
+    { category: "Bolivia", headline: "Fuel protests block roads amid subsidy debate", summary: "Demonstrators blocked major highways in Bolivia protesting fuel price adjustments. The government faces pressure on foreign reserves while maintaining subsidies in La Paz.", color: "#007A33" },
+    { category: "Commodities", headline: "Gold hovers near $4,447 as inflation hedge demand persists", summary: "Gold futures remain elevated at all-time highs as investors seek inflation protection. The Andean mining sector benefits from sustained precious metals prices.", color: "#c9a84c" },
+    { category: "Geopolitics", headline: "Colombia-Bolivia diplomatic tension over Petro remarks", summary: "Bogotá and La Paz expelled ambassadors following controversial statements. Regional markets are monitoring the diplomatic fallout for trade implications.", color: "#DC2626" },
+    { category: "Economy", headline: "Silver surges to $77 on industrial demand", summary: "Silver prices reached new highs driven by renewable energy sector demand. Bolivia's silver mining regions see increased investment interest.", color: "#16A34A" },
+  ]
+};
+
+// Keywords to score relevance for Colombia/Bolivia/commodities focus
+const RELEVANT_KEYWORDS = [
+  "colombia", "bogotá", "medellín", "peso", "bolivia", "la paz", "sucre",
+  "gold", "silver", "oil", "crude", "commodity", "copper", "mining",
+  "andean", "latin america", "emerging market", "fed", "central bank",
+  "inflation", "trade", "diplomatic", "embassy", "protest", "subsidy",
+  "fiscal", "budget", "reserve", "exchange rate", "dollar"
+];
+
+function formatDate() {
+  return new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "America/Bogota"
+  });
+}
+
+function fmt(n, decimals, prefix) {
+  if (n == null) return "—";
+  return prefix + Number(n).toLocaleString("es-CO", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+// ─── FETCH TICKER VIA NETLIFY EDGE FUNCTION ─────────────────
+// This routes through /api/yahoo (Netlify Edge Function) to bypass CORS.
+// The Edge Function runs server-side and forwards the request to Yahoo Finance.
+async function fetchTicker(symbol) {
+  const proxyUrl = `/api/yahoo?symbol=${encodeURIComponent(symbol)}`;
+  const res = await fetch(proxyUrl);
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.error || `HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+
+  // Handle Yahoo error responses within the JSON
+  if (data.error) throw new Error(data.error);
+  if (!data.chart || !data.chart.result || !data.chart.result[0]) {
+    throw new Error("Invalid Yahoo response structure");
+  }
+
+  const meta = data.chart.result[0].meta;
+  const price     = meta.regularMarketPrice ?? meta.previousClose;
+  const prevClose = meta.chartPreviousClose ?? meta.previousClose;
+  const changePct = prevClose && price ? ((price - prevClose) / prevClose) * 100 : 0;
+  const changeAbs = prevClose && price ? price - prevClose : 0;
+
+  return { price, changePct, changeAbs };
+}
+
+function renderPriceCard(ticker, data, isDemo) {
+  const changeClass = data.changePct > 0 ? "up" : data.changePct < 0 ? "down" : "flat";
+  const arrow = data.changePct > 0 ? "▲" : data.changePct < 0 ? "▼" : "—";
+  const sign  = data.changePct > 0 ? "+" : "";
+  return `
+    <div class="price-card">
+      <div class="price-card-accent" style="background:${ticker.color}"></div>
+      <span class="price-card-icon">${ticker.icon}</span>
+      <div class="price-card-label">${ticker.label}</div>
+      <div class="price-card-sublabel">${ticker.sublabel}</div>
+      <div class="price-card-value">${fmt(data.price, ticker.decimals, ticker.prefix)}</div>
+      <div class="price-change ${changeClass}">
+        ${arrow} ${sign}${fmt(data.changeAbs, ticker.decimals, "")} (${sign}${data.changePct.toFixed(2)}%)
+      </div>
+    </div>`;
+}
+
+async function loadPrices() {
+  const btn = document.getElementById("btn-prices");
+  btn.disabled = true;
+  btn.textContent = "Updating…";
+
+  document.getElementById("price-grid").innerHTML = TICKERS.map(() =>
+    `<div class="skeleton-card"><div class="skeleton-card-inner"></div></div>`
+  ).join("");
+
+  const results = await Promise.allSettled(TICKERS.map(t => fetchTicker(t.id)));
+  let anyLive = false;
+  const html = TICKERS.map((t, i) => {
+    if (results[i].status === "fulfilled") {
+      anyLive = true;
+      return renderPriceCard(t, results[i].value, false);
+    }
+    return renderPriceCard(t, FALLBACK_PRICES[t.id], true);
+  }).join("");
+
+  document.getElementById("price-grid").innerHTML = html;
+
+  const badge = document.getElementById("status-badge");
+  if (anyLive) {
+    badge.innerHTML = `<div class="status-badge live"><div class="status-dot"></div>Live prices · Yahoo Finance · GC=F · SI=F · USO · COP=X</div>`;
+  } else {
+    badge.innerHTML = `<div class="status-badge demo"><div class="status-dot"></div>Demo prices — Yahoo Finance unavailable via proxy. Using fallback data.</div>`;
+  }
+
+  const now = new Date();
+  document.getElementById("last-updated").textContent = `Prices updated at ${now.toLocaleTimeString("en-US", {timeZone: "America/Bogota"})} (Bogotá)`;
+
+  btn.disabled = false;
+  btn.textContent = "↻ Refresh prices";
+}
+
+// ─── NEWS RELEVANCE SCORING ─────────────────────────────────
+function scoreRelevance(text) {
+  const lower = text.toLowerCase();
+  let score = 0;
+  RELEVANT_KEYWORDS.forEach(kw => {
+    if (lower.includes(kw)) score += 1;
+  });
+  return score;
+}
+
+function determineCategoryAndColor(text) {
+  const lower = text.toLowerCase();
+  if (lower.includes("colombia") || lower.includes("bogotá") || lower.includes("medellín") || lower.includes("cali")) {
+    return { category: "Colombia", color: "#F7A800" };
+  }
+  if (lower.includes("bolivia") || lower.includes("la paz") || lower.includes("sucre") || lower.includes("evo")) {
+    return { category: "Bolivia", color: "#007A33" };
+  }
+  if (lower.includes("gold") || lower.includes("silver") || lower.includes("oil") || lower.includes("copper") || lower.includes("mining") || lower.includes("commodity")) {
+    return { category: "Commodities", color: "#c9a84c" };
+  }
+  if (lower.includes("war") || lower.includes("diplomatic") || lower.includes("tension") || lower.includes("embassy") || lower.includes("conflict")) {
+    return { category: "Geopolitics", color: "#DC2626" };
+  }
+  if (lower.includes("fed") || lower.includes("central bank") || lower.includes("inflation") || lower.includes("rate") || lower.includes("reserve")) {
+    return { category: "Central Banks", color: "#3b82f6" };
+  }
+  if (lower.includes("latin america") || lower.includes("andean") || lower.includes("south america") || lower.includes("mercosur")) {
+    return { category: "Latin America", color: "#8b5cf6" };
+  }
+  if (lower.includes("trade") || lower.includes("export") || lower.includes("import") || lower.includes("tariff")) {
+    return { category: "Trade", color: "#0891b2" };
+  }
+  return { category: "Economy", color: "#16A34A" };
+}
+
+// ─── NEWS FETCHER ───────────────────────────────────────────
+async function fetchActuallyRelevant() {
+  const response = await fetch(NEWS_CONFIG.url, {
+    method: "GET",
+    headers: { "Accept": "application/json" }
+  });
+  if (!response.ok) throw new Error("HTTP " + response.status);
+  const data = await response.json();
+  const stories = Array.isArray(data) ? data : (data.stories || []);
+
+  return stories
+    .map(s => ({
+      ...s,
+      _score: scoreRelevance(`${s.title} ${s.summary || s.blurb || ""}`)
+    }))
+    .sort((a, b) => b._score - a._score)
+    .slice(0, 5)
+    .map(s => {
+      const { category, color } = determineCategoryAndColor(`${s.title} ${s.summary || s.blurb || ""}`);
+      return {
+        category,
+        headline: s.title,
+        summary: (s.summary || s.blurb || "No summary available.").slice(0, 180) + "...",
+        color
+      };
+    });
+}
+
+async function loadNews() {
+  const btn = document.getElementById("btn-news");
+  btn.disabled = true;
+  btn.textContent = "Loading…";
+
+  document.getElementById("news-list").innerHTML = [1,2,3,4].map(() =>
+    `<div class="skeleton-news"><div class="skeleton-news-inner"></div></div>`
+  ).join("");
+
+  try {
+    const articles = await fetchActuallyRelevant();
+    if (!articles || articles.length === 0) throw new Error("No articles found");
+    renderNews(articles);
+  } catch (e) {
+    console.warn("News load failed:", e);
+    renderNews(NEWS_CONFIG.fallback);
+  }
+
+  btn.disabled = false;
+  btn.textContent = "↻ Refresh news";
+}
+
+function renderNews(items) {
+  if (!items || !items.length) {
+    document.getElementById("news-list").innerHTML = `<div class="news-empty">No news loaded. Press "Refresh news" to try again.</div>`;
+    return;
+  }
+  document.getElementById("news-list").innerHTML = items.map(item => `
+    <div class="news-item" style="border-left-color:${item.color || '#888'}">
+      <div class="news-category">${item.category}</div>
+      <div class="news-headline">${item.headline}</div>
+      <div class="news-summary">${item.summary}</div>
+    </div>
+  `).join("");
+}
+
+// ─── INIT ───────────────────────────────────────────────────
+document.getElementById("date-line").textContent = formatDate();
+loadPrices();
+loadNews();
+</script>
+</body>
+</html>
