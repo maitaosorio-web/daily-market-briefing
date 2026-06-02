@@ -1,7 +1,3 @@
-// netlify/edge-functions/yahoo-proxy.js
-// Proxies Yahoo Finance API requests to bypass CORS in the browser.
-// Runs server-side on Netlify's edge network — free tier: 125K requests/month.
-
 export default async (request, context) => {
   const url = new URL(request.url);
   const symbol = url.searchParams.get("symbol");
@@ -37,7 +33,7 @@ export default async (request, context) => {
       headers: {
         "Content-Type": "application/json",
         "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "public, max-age=60" // Cache for 60 seconds to reduce Yahoo hits
+        "Cache-Control": "public, max-age=60"
       }
     });
 
@@ -50,8 +46,4 @@ export default async (request, context) => {
       }
     });
   }
-};
-
-export const config = {
-  path: "/api/yahoo"
 };
